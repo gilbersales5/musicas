@@ -96,8 +96,10 @@ h1{font-size:26px;margin:0;letter-spacing:-.02em}
 <audio id="au" preload="auto"></audio>
 
 <script type="module">
-import { TelegramClient, Api } from "https://esm.sh/telegram@2.26.16";
-import { StringSession } from "https://esm.sh/telegram@2.26.16/sessions";
+import { TelegramClient, Api, sessions } from "https://esm.sh/telegram@2.26.16";
+/* StringSession precisa vir do MESMO modulo do TelegramClient, senao o
+   instanceof interno falha com "Only StringSession and StoreSessions...". */
+const StringSession = sessions.StringSession;
 
 const $ = id => document.getElementById(id);
 const LS = { get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}}, set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}} };
