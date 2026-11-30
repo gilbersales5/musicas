@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14110f">
+<title>Meus álbuns</title>
+<style>
+:root{
+  --bg:#14110f; --panel:#1f1a17; --line:#332c27; --text:#f1e9e1; --mute:#9a8d82; --acc:#e8b04a;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding:env(safe-area-inset-top) 0 calc(96px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;justify-content:space-between;padding:18px 16px 8px}
+h1{font-size:26px;margin:0;letter-spacing:-.02em}
+.btn{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 14px;font:inherit}
+.btn.pri{background:var(--acc);color:#1a1205;border-color:var(--acc);font-weight:600}
+.sub{padding:0 16px 12px;color:var(--mute);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;padding:0 16px}
+@media(min-width:600px){.grid{grid-template-columns:repeat(4,1fr)}}
+.alb{background:none;border:0;color:inherit;text-align:left;padding:0;font:inherit}
+.cover{aspect-ratio:1;border-radius:6px;background:var(--panel) center/cover no-repeat;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:34px;border:1px solid var(--line);position:relative;overflow:hidden}
+.alb.on .cover{outline:2px solid var(--acc)}
+.badge{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.65);border-radius:99px;font-size:11px;padding:2px 8px;color:var(--acc)}
+.alb .n{margin-top:7px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.alb .c{color:var(--mute);font-size:12px}
+/* tela do álbum */
+#view{position:fixed;inset:0;background:var(--bg);overflow:auto;padding:env(safe-area-inset-top) 0 calc(110px + env(safe-area-inset-bottom));display:none;z-index:5}
+#view.open{display:block}
+.vh{display:flex;gap:14px;padding:16px;align-items:flex-end}
+.vh .cover{width:120px;flex:none}
+.vh h2{margin:0 0 4px;font-size:20px;letter-spacing:-.01em}
+.trk{display:flex;gap:12px;align-items:center;padding:8px 16px;width:100%;background:none;border:0;border-top:1px solid var(--line);color:inherit;text-align:left;font:inherit}
+.trk.on{background:var(--panel);color:var(--acc)}
+.trk .t{width:42px;height:42px;border-radius:4px;background:var(--panel) center/cover;flex:none;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:12px}
+.trk .m{flex:1;min-width:0}
+.trk .m b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trk .m small{color:var(--mute)}
+.trk .s{font-size:12px;color:var(--mute);min-width:44px;text-align:right}
+/* player */
+#bar{position:fixed;left:0;right:0;bottom:0;background:#201a16;border-top:1px solid var(--line);padding:8px 14px calc(10px + env(safe-area-inset-bottom));z-index:9;display:none}
+#bar.show{display:block}
+#bar .r{display:flex;align-items:center;gap:12px}
+#bar .t{width:44px;height:44px;border-radius:4px;background:var(--panel) center/cover;flex:none}
+#bar .m{flex:1;min-width:0;cursor:pointer}
+#bar .m b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bar .m small{color:var(--mute)}
+.ic{background:none;border:0;color:var(--text);font-size:24px;padding:6px 8px}
+#seek{width:100%;margin:6px 0 0;accent-color:var(--acc)}
+/* modal / toast */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;padding:20px;z-index:20}
+.modal.show{display:flex}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;width:100%;max-width:380px}
+.box h3{margin:0 0 6px}
+.box p{margin:0 0 12px;color:var(--mute);font-size:13px}
+.box input{width:100%;background:var(--bg);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:12px;font:inherit;margin-bottom:10px}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(110px + env(safe-area-inset-bottom));background:#000;border:1px solid var(--line);padding:9px 14px;border-radius:99px;font-size:13px;z-index:30;display:none;max-width:90%}
+.empty{padding:40px 24px;color:var(--mute);text-align:center}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Meus álbuns</h1>
+  <button class="btn" id="menuBtn">⋯</button>
+</header>
+<div class="sub" id="sub"></div>
+<div class="grid" id="grid"></div>
+<div class="empty" id="empty">Carregando…</div>
+
+<section id="view">
+  <div style="padding:10px 12px"><button class="btn" id="back">‹ Voltar</button></div>
+  <div class="vh"><div class="cover" id="vcover">♪</div><div><h2 id="vname"></h2><div class="c" id="vinfo" style="color:var(--mute)"></div></div></div>
+  <div id="tracks"></div>
+</section>
+
+<div id="bar">
+  <div class="r">
+    <div class="t" id="bcover"></div>
+    <div class="m" id="bopen"><b id="btitle">—</b><small id="bsub"></small></div>
+    <button class="ic" id="prev">⏮</button>
+    <button class="ic" id="play">▶</button>
+    <button class="ic" id="next">⏭</button>
+  </div>
+  <input type="range" id="seek" min="0" max="1000" value="0">
+</div>
+
+<div class="modal" id="modal"><div class="box">
+  <h3 id="mT"></h3><p id="mP"></p>
+  <input id="mI" autocomplete="off">
+  <button class="btn pri" id="mOk" style="width:100%">Continuar</button>
+</div></div>
+<div id="toast"></div>
+<audio id="au" preload="auto"></audio>
+
+<script type="module">
+import { TelegramClient, Api } from "https://esm.sh/telegram@2.26.16";
+import { StringSession } from "https://esm.sh/telegram@2.26.16/sessions";
+
+const $ = id => document.getElementById(id);
+const LS = { get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}}, set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}} };
+const MAX_ALBUMS = 2;               // limite da pasta temporária
+
+/* ---------- utilidades ---------- */
+function toast(t,ms=2500){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.display='none',ms)}
+function ask(title,help,secret){return new Promise(res=>{
+  $('mT').textContent=title;$('mP').textContent=help||'';const i=$('mI');i.value='';i.type=secret?'password':'text';
+  $('modal').classList.add('show');setTimeout(()=>i.focus(),50);
+  const done=()=>{$('modal').classList.remove('show');$('mOk').onclick=null;i.onkeydown=null;res(i.value.trim())};
+  $('mOk').onclick=done;i.onkeydown=e=>{if(e.key==='Enter')done()};
+})}
+const fmt=s=>{s=Math.round(s||0);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const blobUrl=b=>URL.createObjectURL(b);
+
+/* ---------- pasta temporária (OPFS) ---------- */
+let root=null; const memFallback=new Map();      // se o navegador não deixar gravar, guarda em memória
+async function getRoot(){ if(root) return root; const r=await navigator.storage.getDirectory(); root=await r.getDirectoryHandle('tg-temp',{create:true}); return root; }
+const order=()=>LS.get('cacheOrder',[]);         // do mais antigo -> mais novo
+async function removeAlbumFiles(id){
+  memFallback.delete(id);
+  try{ await (await getRoot()).removeEntry('a'+id,{recursive:true}); }catch{}
+}
+async function touchAlbum(id){
+  let o=order().filter(x=>x!==id);
+  while(o.length>=MAX_ALBUMS){ const old=o.shift(); await removeAlbumFiles(old); toast('Álbum mais antigo apagado da pasta temporária'); }
+  o.push(id); LS.set('cacheOrder',o);
+}
+async function saveFile(albumId,name,buf){
+  try{
+    const d=await (await getRoot()).getDirectoryHandle('a'+albumId,{create:true});
+    const fh=await d.getFileHandle(name,{create:true});
+    const w=await fh.createWritable(); await w.write(buf); await w.close();
+  }catch{
+    if(!memFallback.has(albumId)) memFallback.set(albumId,new Map());
+    memFallback.get(albumId).set(name,new Blob([buf],{type:'audio/mpeg'}));
+  }
+}
+async function loadFile(albumId,name){
+  if(memFallback.get(albumId)?.has(name)) return memFallback.get(albumId).get(name);
+  try{
+    const d=await (await getRoot()).getDirectoryHandle('a'+albumId);
+    return await (await d.getFileHandle(name)).getFile();
+  }catch{ return null; }
+}
+
+/* ---------- Telegram ---------- */
+let client=null;
+async function login(){
+  let apiId=LS.get('apiId'), apiHash=LS.get('apiHash');
+  if(!apiId||!apiHash){
+    apiId=parseInt(await ask('api_id','Crie em my.telegram.org → API development tools. Só precisa fazer isso uma vez.'));
+    apiHash=await ask('api_hash','Copie o api_hash do mesmo lugar.');
+    LS.set('apiId',apiId);LS.set('apiHash',apiHash);
+  }
+  const sess=new StringSession(localStorage.getItem('tgSession')||'');
+  client=new TelegramClient(sess,apiId,apiHash,{connectionRetries:5});
+  await client.start({
+    phoneNumber:()=>ask('Seu telefone','Com código do país, ex: +5581999999999'),
+    phoneCode:()=>ask('Código','Chegou no seu Telegram.'),
+    password:()=>ask('Senha de 2 etapas','Se não tiver, deixe em branco.',true),
+    onError:e=>toast('Erro: '+(e.message||e),5000),
+  });
+  localStorage.setItem('tgSession',client.session.save());
+}
+
+/* ---------- álbuns ---------- */
+let albums=[];       // {id, entity, name, tracks:[], cover}
+const covers=LS.get('covers',{});   // id -> dataURL (cache leve das capas)
+
+function trackInfo(m){
+  const d=m.media?.document; if(!d) return null;
+  const a=d.attributes?.find(x=>x.className==='DocumentAttributeAudio');
+  const f=d.attributes?.find(x=>x.className==='DocumentAttributeFilename');
+  const mime=d.mimeType||'';
+  if(!(mime.startsWith('audio/')||/\.mp3$/i.test(f?.fileName||''))) return null;
+  if(a?.voice) return null;
+  const hasThumb=!!(d.thumbs&&d.thumbs.length);
+  return { msg:m, mid:m.id, title:a?.title||(f?.fileName||'Faixa '+m.id).replace(/\.[^.]+$/,''), artist:a?.performer||'', dur:a?.duration||0, hasCover:hasThumb, file:'t'+m.id+'.mp3', coverUrl:null };
+}
+async function trackCover(t){
+  if(!t.hasCover) return null;
+  if(t.coverUrl) return t.coverUrl;
+  try{
+    const th=t.msg.media.document.thumbs.filter(x=>x.className!=='PhotoStrippedSize'&&x.className!=='PhotoPathSize');
+    const buf=await client.downloadMedia(t.msg,{thumb:th.length?th[th.length-1]:0});
+    if(!buf||!buf.length) return null;
+    t.coverUrl=blobUrl(new Blob([buf],{type:'image/jpeg'}));
+    return t.coverUrl;
+  }catch{ return null; }
+}
+function blobToDataUrl(url){return fetch(url).then(r=>r.blob()).then(b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)}))}
+
+async function loadAlbums(){
+  $('empty').textContent='Buscando seus canais…';
+  const dialogs=await client.getDialogs({limit:300});
+  const priv=dialogs.filter(d=>d.isChannel && d.entity?.broadcast && !d.entity.username);   // canais privados
+  albums=priv.map(d=>({id:String(d.entity.id), entity:d.entity, name:d.title, tracks:null, count:null, cover:covers[d.entity.id]||null}));
+  renderGrid();
+  // varre canal por canal em segundo plano: conta faixas e acha a capa
+  for(const a of albums){
+    try{ await scan(a); }catch(e){ if(/FLOOD/.test(e.message||'')) await new Promise(r=>setTimeout(r,4000)); }
+    renderGrid();
+  }
+  $('empty').style.display=albums.some(a=>a.count!==0)?'none':'block';
+  if(!albums.some(a=>a.count!==0)) $('empty').textContent='Nenhum canal privado com músicas encontrado.';
+}
+async function scan(a){
+  if(a.tracks) return a.tracks;
+  const msgs=await client.getMessages(a.entity,{limit:200,filter:new Api.InputMessagesFilterMusic()});
+  a.tracks=msgs.map(trackInfo).filter(Boolean).reverse();     // mais antigas primeiro
+  a.count=a.tracks.length;
+  if(!a.cover){
+    const t=a.tracks.find(x=>x.hasCover);
+    if(t){ const u=await trackCover(t); if(u){ a.cover=await blobToDataUrl(u); covers[a.id]=a.cover; LS.set('covers',covers);} }
+  }
+  return a.tracks;
+}
+
+function renderGrid(){
+  const vis=albums.filter(a=>a.count!==0);
+  $('sub').textContent=vis.length? vis.length+' álbuns · toque para ouvir':'';
+  $('grid').innerHTML='';
+  const cached=new Set(order());
+  for(const a of vis){
+    const b=document.createElement('button');b.className='alb'+(cur.album?.id===a.id?' on':'');
+    b.innerHTML=`<div class="cover" ${a.cover?`style="background-image:url('${a.cover}')"`:''}>${a.cover?'':'♪'}${cached.has(a.id)?'<span class="badge">no cache</span>':''}</div><div class="n"></div><div class="c">${a.count==null?'…':a.count+' faixas'}</div>`;
+    b.querySelector('.n').textContent=a.name;
+    b.onclick=()=>openAlbum(a);
+    $('grid').appendChild(b);
+  }
+  if(vis.length) $('empty').style.display='none';
+}
+
+/* ---------- baixar + tocar ---------- */
+const cur={album:null,idx:-1,token:0,jobs:new Map(),urls:new Map()};
+const au=$('au');
+
+function ensure(a,i){            // baixa a faixa i (uma vez só) e devolve URL tocável
+  const t=a.tracks[i]; const key=a.id+':'+i;
+  if(cur.urls.has(key)) return Promise.resolve(cur.urls.get(key));
+  if(cur.jobs.has(key)) return cur.jobs.get(key);
+  const p=(async()=>{
+    let f=await loadFile(a.id,t.file);
+    if(!f){
+      setStatus(i,'baixando…');
+      const buf=await client.downloadMedia(t.msg,{});
+      await saveFile(a.id,t.file,buf);
+      f=await loadFile(a.id,t.file) || new Blob([buf],{type:'audio/mpeg'});
+    }
+    const u=blobUrl(f); cur.urls.set(key,u); setStatus(i,'✓'); return u;
+  })().finally(()=>cur.jobs.delete(key));
+  cur.jobs.set(key,p); return p;
+}
+function setStatus(i,s){const e=document.querySelector(`[data-i="${i}"] .s`); if(e) e.textContent=s;}
+
+async function openAlbum(a){
+  $('view').classList.add('open');
+  $('vname').textContent=a.name;
+  $('vcover').style.backgroundImage=a.cover?`url('${a.cover}')`:'';$('vcover').textContent=a.cover?'':'♪';
+  const tracks=await scan(a);
+  $('vinfo').textContent=tracks.length+' faixas';
+  renderTracks(a);
+  if(cur.album?.id!==a.id){ await startAlbum(a); }
+}
+async function startAlbum(a){
+  const token=++cur.token;
+  au.pause();
+  for(const u of cur.urls.values()) URL.revokeObjectURL(u);
+  cur.urls.clear(); cur.jobs.clear();
+  cur.album=a; cur.idx=-1;
+  await touchAlbum(a.id);                 // aqui entra a regra dos 2 álbuns
+  renderGrid(); renderTracks(a);
+  if(!a.tracks.length) return;
+  await play(0);                          // começa assim que a 1ª faixa chegar
+  for(let i=1;i<a.tracks.length;i++){     // o resto baixa em sequência, enquanto toca
+    if(token!==cur.token) return;
+    try{ await ensure(a,i); }catch(e){ toast('Falha ao baixar faixa '+(i+1)); }
+  }
+}
+async function play(i){
+  const a=cur.album; if(!a||i<0||i>=a.tracks.length) return;
+  const token=cur.token; cur.idx=i; renderTracks(a); updateBar();
+  try{
+    const u=await ensure(a,i);
+    if(token!==cur.token||cur.idx!==i) return;
+    au.src=u; await au.play();
+  }catch(e){ if(e.name!=='AbortError') toast('Não foi possível tocar: '+(e.message||e)); }
+}
+function renderTracks(a){
+  const box=$('tracks'); if($('vname').textContent!==a.name) return;
+  box.innerHTML='';
+  a.tracks.forEach(async(t,i)=>{
+    const b=document.createElement('button');b.className='trk'+(cur.album===a&&cur.idx===i?' on':'');b.dataset.i=i;
+    b.innerHTML=`<div class="t">${t.hasCover?'':''}</div><div class="m"><b></b><small></small></div><div class="s">${fmt(t.dur)}</div>`;
+    b.querySelector('b').textContent=t.title; b.querySelector('small').textContent=t.artist;
+    b.onclick=()=>{ if(cur.album!==a){startAlbum(a).then(()=>play(i));} else play(i); };
+    box.appendChild(b);
+    if(t.hasCover){ const u=await trackCover(t); if(u) b.querySelector('.t').style.backgroundImage=`url('${u}')`; } // só mostra capa nas que têm
+  });
+}
+async function updateBar(){
+  const a=cur.album,t=a?.tracks[cur.idx]; if(!t) return;
+  $('bar').classList.add('show');
+  $('btitle').textContent=t.title; $('bsub').textContent=(t.artist?t.artist+' · ':'')+a.name;
+  const u=await trackCover(t); $('bcover').style.backgroundImage=u?`url('${u}')`:(a.cover?`url('${a.cover}')`:'');
+  if('mediaSession' in navigator){
+    navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:t.artist,album:a.name,artwork:(u||a.cover)?[{src:u||a.cover,sizes:'256x256'}]:[]});
+  }
+}
+
+/* ---------- controles ---------- */
+$('play').onclick=()=>{ au.paused?au.play():au.pause(); };
+$('next').onclick=()=>play(cur.idx+1);
+$('prev').onclick=()=>{ au.currentTime>3?au.currentTime=0:play(cur.idx-1); };
+$('bopen').onclick=()=>{ if(cur.album) openAlbum(cur.album); };
+$('back').onclick=()=>$('view').classList.remove('open');
+au.onplay=()=>$('play').textContent='⏸'; au.onpause=()=>$('play').textContent='▶';
+au.onended=()=>play(cur.idx+1);
+au.ontimeupdate=()=>{ if(au.duration&&!seeking) $('seek').value=au.currentTime/au.duration*1000; };
+let seeking=false; $('seek').oninput=()=>{seeking=true}; $('seek').onchange=()=>{ if(au.duration) au.currentTime=$('seek').value/1000*au.duration; seeking=false; };
+if('mediaSession' in navigator){
+  navigator.mediaSession.setActionHandler('play',()=>au.play());
+  navigator.mediaSession.setActionHandler('pause',()=>au.pause());
+  navigator.mediaSession.setActionHandler('nexttrack',()=>play(cur.idx+1));
+  navigator.mediaSession.setActionHandler('previoustrack',()=>play(cur.idx-1));
+}
+$('menuBtn').onclick=async()=>{
+  const v=await ask('Menu','Digite "sair" para desconectar, "limpar" para apagar a pasta temporária.');
+  if(v==='sair'){ localStorage.clear(); location.reload(); }
+  if(v==='limpar'){ for(const id of order()) await removeAlbumFiles(id); LS.set('cacheOrder',[]); renderGrid(); toast('Pasta temporária limpa'); }
+};
+
+/* ---------- início ---------- */
+(async()=>{
+  try{ await login(); await loadAlbums(); }
+  catch(e){ $('empty').textContent='Erro: '+(e.message||e); console.error(e); }
+})();
+</script>
+</body>
+</html>
