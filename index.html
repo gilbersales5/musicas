@@ -95,11 +95,13 @@ h1{font-size:26px;margin:0;letter-spacing:-.02em}
 <div id="toast"></div>
 <audio id="au" preload="auto"></audio>
 
+<script src="telegram.js"></script>
 <script type="module">
-import { TelegramClient, Api, sessions } from "https://esm.sh/telegram@2.26.16";
-/* StringSession precisa vir do MESMO modulo do TelegramClient, senao o
-   instanceof interno falha com "Only StringSession and StoreSessions...". */
-const StringSession = sessions.StringSession;
+/* O bundle oficial do GramJS (telegram.js, carregado acima) expoe
+   window.telegram. Usar as classes desse bundle evita as duplicatas de
+   classe e a auto-referencia quebrada dos builds de CDN. */
+const { TelegramClient, Api } = window.telegram;
+const StringSession = window.telegram.sessions.StringSession;
 
 const $ = id => document.getElementById(id);
 const LS = { get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}}, set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}} };
