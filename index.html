@@ -89,7 +89,7 @@ h1{font-size:26px;margin:0;letter-spacing:-.02em}
 
 <div class="modal" id="modal"><div class="box">
   <h3 id="mT"></h3><p id="mP"></p>
-  <input id="mI" autocomplete="off">
+  <input id="mI" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
   <button class="btn pri" id="mOk" style="width:100%">Continuar</button>
 </div></div>
 <div id="toast"></div>
@@ -112,7 +112,7 @@ function toast(t,ms=2500){const e=$('toast');e.textContent=t;e.style.display='bl
 function ask(title,help,secret){return new Promise(res=>{
   $('mT').textContent=title;$('mP').textContent=help||'';const i=$('mI');i.value='';i.type=secret?'password':'text';
   $('modal').classList.add('show');setTimeout(()=>i.focus(),50);
-  const done=()=>{$('modal').classList.remove('show');$('mOk').onclick=null;i.onkeydown=null;res(i.value.trim())};
+  const done=()=>{$('modal').classList.remove('show');$('mOk').onclick=null;i.onkeydown=null;res(secret?i.value:i.value.trim())};
   $('mOk').onclick=done;i.onkeydown=e=>{if(e.key==='Enter')done()};
 })}
 const fmt=s=>{s=Math.round(s||0);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
@@ -160,11 +160,18 @@ async function login(){
   }
   const sess=new StringSession(localStorage.getItem('tgSession')||'');
   client=new TelegramClient(sess,apiId,apiHash,{connectionRetries:5});
+  let erroSenha='', tentativas=0;
   await client.start({
     phoneNumber:()=>ask('Seu telefone','Com código do país, ex: +5581999999999'),
     phoneCode:()=>ask('Código','Chegou no seu Telegram.'),
-    password:()=>ask('Senha de 2 etapas','Se não tiver, deixe em branco.',true),
-    onError:e=>toast('Erro: '+(e.message||e),5000),
+    password:()=>ask('Senha de 2 etapas',erroSenha||'Digite a senha de duas etapas do Telegram (não é o código).',true),
+    onError:e=>{
+      const msg=(e&&(e.errorMessage||e.message))||String(e);
+      erroSenha='Erro: '+msg+' — tente de novo.';
+      toast('Erro: '+msg,8000);
+      if(++tentativas>=4) throw e;   // desiste e mostra o erro real
+      return false;                  // pede a senha de novo
+    },
   });
   localStorage.setItem('tgSession',client.session.save());
 }
